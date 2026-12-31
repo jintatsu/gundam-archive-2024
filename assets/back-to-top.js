@@ -724,3 +724,87 @@
   } else { install(); }
 })();
 /* GL_LEGACY_SPACING_2027_V1_END */
+
+
+/* GL_LEGACY_SPACING_2027_V2_BEGIN */
+(function () {
+  'use strict';
+  function compactLastRealResponse() {
+    if (document.getElementById('gl-legacy-tail-2027-v2')) return;
+    var style = document.createElement('style');
+    style.id = 'gl-legacy-tail-2027-v2';
+    style.textContent =
+      '.article-body .gl-legacy-tail-hidden{display:none!important}' +
+      '.article-body .gl-last-real-response{margin-bottom:0!important;padding-bottom:0!important}';
+    document.head.appendChild(style);
+    function isAdBlock(el) {
+      if (!el || el.nodeType !== 1 || !el.matches('.res_body,div')) return false;
+      // This exact trailing sale banner is not part of an archived forum post.
+      var text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      return /^Kindle\s+マンガ[・･]ライトノベル\s+セール(?:[（(]|$)/.test(text) &&
+        !!el.querySelector('div[style*="background"],span[style*="font-size"]');
+    }
+    function isHiddenSource(el) {
+      return el && el.nodeType === 1 &&
+        (el.classList.contains('gl-hidden-source-credit') ||
+         (window.getComputedStyle(el).display === 'none' &&
+          /^(?:・\s*)?(?:引用元|引用先|出典|転載元|元スレ)/.test((el.textContent || '').trim())));
+    }
+    function isSafeBlank(el) {
+      if (!el || el.nodeType !== 1 || !el.matches('div,span,p')) return false;
+      if ((el.textContent || '').trim()) return false;
+      return !el.querySelector('img,video,iframe,svg,canvas,table,hr,button,input');
+    }
+    function classify(node) {
+      if (node.nodeType === 3) return node.nodeValue.trim() ? 'meaningful' : 'whitespace';
+      if (node.nodeType !== 1) return 'meaningful';
+      if (node.tagName === 'BR' || isSafeBlank(node)) return 'decorative';
+      if (isAdBlock(node)) return 'ad';
+      if (isHiddenSource(node)) return 'credit';
+      return 'meaningful';
+    }
+    document.querySelectorAll('.article .article-body').forEach(function (articleBody) {
+      var nav = articleBody.nextElementSibling;
+      if (!nav || !nav.classList.contains('comment-all-wrap')) return;
+      var root = articleBody.querySelector('.article-body-inner,.article-body-more');
+      if (!root) return;
+      var headings = root.querySelectorAll('.t_h,.res_name');
+      if (!headings.length) return;
+      var lastHead = headings[headings.length - 1];
+      // A response belongs to the final header, not necessarily the last .res_body
+      // (some archives append a sale banner and a hidden 5ch credit as .res_body).
+      var candidates = Array.prototype.filter.call(root.querySelectorAll('.t_b,.res_body'),
+        function (el) {
+          return !!(lastHead.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+        });
+      var realPosts = candidates.filter(function (el) {
+        return !isAdBlock(el) && !isHiddenSource(el) &&
+          !!((el.textContent || '').trim() || el.querySelector('img,iframe,video,blockquote'));
+      });
+      // Never hide or compact content if the final response cannot be identified uniquely.
+      if (realPosts.length !== 1) return;
+      var post = realPosts[0];
+      if (post.parentNode !== root) return;
+      var trailing = [];
+      for (var node = post.nextSibling; node; node = node.nextSibling) {
+        var type = classify(node);
+        if (type === 'meaningful') return; // Preserve unknown content and spacing.
+        if (node.nodeType === 1) trailing.push(node);
+      }
+      post.classList.add('gl-last-real-response');
+      root.querySelectorAll('.gl-last-response-body').forEach(function (el) {
+        if (el !== post) el.classList.remove('gl-last-response-body');
+      });
+      // Keep all archived HTML in the DOM; suppress only trailing decorative
+      // breaks, the known promotional banner and already-hidden source credits.
+      trailing.forEach(function (el) { el.classList.add('gl-legacy-tail-hidden'); });
+      // Existing V1 reduces the margin above this nav to 3px.
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', compactLastRealResponse, {once: true});
+  } else {
+    compactLastRealResponse();
+  }
+})();
+/* GL_LEGACY_SPACING_2027_V2_END */
